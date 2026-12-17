@@ -53,6 +53,27 @@ class Member {
   final String role;
 }
 
+class Item {
+  Item({
+    required this.id,
+    required this.name,
+    required this.done,
+    required this.addedBy,
+  });
+
+  factory Item.fromJson(Map<String, dynamic> json) => Item(
+    id: json['id'] as String,
+    name: json['name'] as String,
+    done: json['done'] as bool,
+    addedBy: json['added_by'] as String,
+  );
+
+  final String id;
+  final String name;
+  final bool done;
+  final String addedBy;
+}
+
 String roleText(String role) => role == 'owner' ? 'Ev sahibi' : 'Üye';
 
 class Api {
@@ -107,7 +128,21 @@ class Api {
     return [for (final m in data) Member.fromJson(m as Map<String, dynamic>)];
   }
 
-  Future<User> _auth(String path, Map<String, String> body) async {
+  Future<List<Item>> items(String homeId) async {
+    final data = await _send('GET', '/homes/$homeId/items') as List<dynamic>;
+    return [for (final i in data) Item.fromJson(i as Map<String, dynamic>)];
+  }
+
+  Future<void> addItem(String homeId, String name) =>
+      _send('POST', '/homes/$homeId/items', {'name': name});
+
+  Future<void> setItemDone(String homeId, String itemId, bool done) =>
+      _send('PATCH', '/homes/$homeId/items/$itemId', {'done': done});
+
+  Future<void> deleteItem(String homeId, String itemId) =>
+      _send('DELETE', '/homes/$homeId/items/$itemId');
+
+  Future<User> _auth(String path, Map<String, Object> body) async {
     final data = await _send('POST', path, body) as Map<String, dynamic>;
     final token = data['token'] as String;
     _token = token;
@@ -119,7 +154,7 @@ class Api {
   Future<dynamic> _send(
     String method,
     String path, [
-    Map<String, String>? body,
+    Map<String, Object>? body,
   ]) async {
     final request = http.Request(method, Uri.parse('$_baseUrl$path'));
     if (_token != null) request.headers['Authorization'] = 'Bearer $_token';

@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
+import 'shopping_screen.dart';
 
 class MembersScreen extends StatefulWidget {
   const MembersScreen({super.key, required this.home});
@@ -30,6 +31,18 @@ class _MembersScreenState extends State<MembersScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.shopping_cart),
+              title: const Text('Alışveriş listesi'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => ShoppingScreen(home: widget.home),
+                ),
+              ),
+            ),
+          ),
           Card(
             child: ListTile(
               title: const Text('Davet kodu'),
