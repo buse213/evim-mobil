@@ -1,9 +1,11 @@
 import 'dart:convert';
 
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
 class ApiException implements Exception {
-  ApiException(this.message);
+  ApiException(this.status, this.message);
+  final int status;
   final String message;
 }
 
@@ -55,8 +57,24 @@ String roleText(String role) => role == 'owner' ? 'Ev sahibi' : 'Üye';
 
 class Api {
   static const _baseUrl = 'http://127.0.0.1:8080';
+  static const _storage = FlutterSecureStorage();
+  static const _tokenKey = 'token';
 
   String? _token;
+
+  // Uygulama açılırken kayıtlı oturum varsa kullanıcıyı getirir.
+  Future<User?> restore() async {
+    _token = await _storage.read(key: _tokenKey);
+    if (_token == null) return null;
+    try {
+      final data = await _send('GET', '/me') as Map<String, dynamic>;
+      return User.fromJson(data);
+    } on ApiException catch (e) {
+      if (e.status != 401) rethrow;
+      await logout(); // Oturumun süresi dolmuş.
+      return null;
+    }
+  }
 
   Future<User> register(String name, String email, String password) =>
       _auth('/auth/register', {
@@ -68,7 +86,10 @@ class Api {
   Future<User> login(String email, String password) =>
       _auth('/auth/login', {'email': email, 'password': password});
 
-  void logout() => _token = null;
+  Future<void> logout() async {
+    _token = null;
+    await _storage.delete(key: _tokenKey);
+  }
 
   Future<List<Home>> homes() async {
     final data = await _send('GET', '/homes') as List<dynamic>;
@@ -88,7 +109,9 @@ class Api {
 
   Future<User> _auth(String path, Map<String, String> body) async {
     final data = await _send('POST', path, body) as Map<String, dynamic>;
-    _token = data['token'] as String;
+    final token = data['token'] as String;
+    _token = token;
+    await _storage.write(key: _tokenKey, value: token);
     return User.fromJson(data['user'] as Map<String, dynamic>);
   }
 
@@ -112,7 +135,10 @@ class Api {
 
     final dynamic data = jsonDecode(response.body);
     if (response.statusCode >= 400) {
-      throw ApiException((data as Map<String, dynamic>)['error'] as String);
+      throw ApiException(
+        response.statusCode,
+        (data as Map<String, dynamic>)['error'] as String,
+      );
     }
     return data;
   }
