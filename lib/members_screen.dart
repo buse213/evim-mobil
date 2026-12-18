@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
+import 'receipts_screen.dart';
 import 'shopping_screen.dart';
 
 class MembersScreen extends StatefulWidget {
@@ -24,6 +25,19 @@ class _MembersScreenState extends State<MembersScreen> {
     ).showSnackBar(const SnackBar(content: Text('Kod kopyalandı')));
   }
 
+  Widget _module(IconData icon, String title, Widget screen) {
+    return Card(
+      child: ListTile(
+        leading: Icon(icon),
+        title: Text(title),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => Navigator.of(
+          context,
+        ).push(MaterialPageRoute<void>(builder: (_) => screen)),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -31,17 +45,15 @@ class _MembersScreenState extends State<MembersScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.shopping_cart),
-              title: const Text('Alışveriş listesi'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => ShoppingScreen(home: widget.home),
-                ),
-              ),
-            ),
+          _module(
+            Icons.shopping_cart,
+            'Alışveriş listesi',
+            ShoppingScreen(home: widget.home),
+          ),
+          _module(
+            Icons.receipt_long,
+            'Fişler ve garantiler',
+            ReceiptsScreen(home: widget.home),
           ),
           Card(
             child: ListTile(

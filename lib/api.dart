@@ -88,7 +88,7 @@ class Api {
     _token = await _storage.read(key: _tokenKey);
     if (_token == null) return null;
     try {
-      final data = await _send('GET', '/me') as Map<String, dynamic>;
+      final data = await send('GET', '/me') as Map<String, dynamic>;
       return User.fromJson(data);
     } on ApiException catch (e) {
       if (e.status != 401) rethrow;
@@ -113,37 +113,37 @@ class Api {
   }
 
   Future<List<Home>> homes() async {
-    final data = await _send('GET', '/homes') as List<dynamic>;
+    final data = await send('GET', '/homes') as List<dynamic>;
     return [for (final h in data) Home.fromJson(h as Map<String, dynamic>)];
   }
 
   Future<void> createHome(String name) =>
-      _send('POST', '/homes', {'name': name});
+      send('POST', '/homes', {'name': name});
 
   Future<void> joinHome(String code) =>
-      _send('POST', '/homes/join', {'invite_code': code});
+      send('POST', '/homes/join', {'invite_code': code});
 
   Future<List<Member>> members(String homeId) async {
-    final data = await _send('GET', '/homes/$homeId/members') as List<dynamic>;
+    final data = await send('GET', '/homes/$homeId/members') as List<dynamic>;
     return [for (final m in data) Member.fromJson(m as Map<String, dynamic>)];
   }
 
   Future<List<Item>> items(String homeId) async {
-    final data = await _send('GET', '/homes/$homeId/items') as List<dynamic>;
+    final data = await send('GET', '/homes/$homeId/items') as List<dynamic>;
     return [for (final i in data) Item.fromJson(i as Map<String, dynamic>)];
   }
 
   Future<void> addItem(String homeId, String name) =>
-      _send('POST', '/homes/$homeId/items', {'name': name});
+      send('POST', '/homes/$homeId/items', {'name': name});
 
   Future<void> setItemDone(String homeId, String itemId, bool done) =>
-      _send('PATCH', '/homes/$homeId/items/$itemId', {'done': done});
+      send('PATCH', '/homes/$homeId/items/$itemId', {'done': done});
 
   Future<void> deleteItem(String homeId, String itemId) =>
-      _send('DELETE', '/homes/$homeId/items/$itemId');
+      send('DELETE', '/homes/$homeId/items/$itemId');
 
   Future<User> _auth(String path, Map<String, Object> body) async {
-    final data = await _send('POST', path, body) as Map<String, dynamic>;
+    final data = await send('POST', path, body) as Map<String, dynamic>;
     final token = data['token'] as String;
     _token = token;
     await _storage.write(key: _tokenKey, value: token);
@@ -151,7 +151,7 @@ class Api {
   }
 
   // Bütün istekler buradan geçer.
-  Future<dynamic> _send(
+  Future<dynamic> send(
     String method,
     String path, [
     Map<String, Object>? body,
