@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'add_receipt_screen.dart';
 import 'api.dart';
 import 'live.dart';
+import 'receipt_photo_screen.dart';
 import 'receipts.dart';
 
 class ReceiptsScreen extends StatefulWidget {
@@ -88,6 +89,20 @@ class _ReceiptsScreenState extends State<ReceiptsScreen> {
     if (added == true && mounted) await _load();
   }
 
+  void _openPhoto(Receipt receipt) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            ReceiptPhotoScreen(home: widget.home, receipt: receipt),
+      ),
+    );
+  }
+
+  IconData _icon(Receipt receipt) {
+    if (receipt.isPrivate) return Icons.lock;
+    return receipt.hasPhoto ? Icons.image : Icons.receipt_long;
+  }
+
   Widget _warranty(Receipt receipt) {
     final colors = Theme.of(context).colorScheme;
     final days = receipt.daysLeft;
@@ -114,7 +129,7 @@ class _ReceiptsScreenState extends State<ReceiptsScreen> {
 
     return Card(
       child: ListTile(
-        leading: Icon(receipt.isPrivate ? Icons.lock : Icons.receipt_long),
+        leading: Icon(_icon(receipt)),
         title: Text(receipt.product),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -126,8 +141,10 @@ class _ReceiptsScreenState extends State<ReceiptsScreen> {
                   : 'Ekleyen: ${receipt.addedBy}',
             ),
             _warranty(receipt),
+            if (receipt.hasPhoto) const Text('Fotoğraf için dokun'),
           ],
         ),
+        onTap: receipt.hasPhoto ? () => _openPhoto(receipt) : null,
         trailing: receipt.isMine
             ? IconButton(
                 tooltip: 'Sil',

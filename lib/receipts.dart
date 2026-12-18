@@ -11,6 +11,7 @@ class Receipt {
     required this.isPrivate,
     required this.addedBy,
     required this.isMine,
+    required this.hasPhoto,
   });
 
   factory Receipt.fromJson(Map<String, dynamic> json) {
@@ -25,6 +26,7 @@ class Receipt {
       isPrivate: json['is_private'] as bool,
       addedBy: json['added_by'] as String,
       isMine: json['is_mine'] as bool,
+      hasPhoto: json['has_photo'] as bool,
     );
   }
 
@@ -37,6 +39,7 @@ class Receipt {
   final bool isPrivate;
   final String addedBy;
   final bool isMine;
+  final bool hasPhoto;
 
   // Garantinin bitmesine kaç gün kaldı? Garanti yoksa null.
   int? get daysLeft {
@@ -69,7 +72,7 @@ extension ReceiptsApi on Api {
     final data = await send('POST', '/homes/$homeId/receipts', {
       'product': product,
       'store': store,
-          'amount_kurus': ?amountKurus,
+      'amount_kurus': ?amountKurus,
       'purchase_date':
           '${purchaseDate.year}-${_two(purchaseDate.month)}-${_two(purchaseDate.day)}',
       'warranty_months': warrantyMonths,
