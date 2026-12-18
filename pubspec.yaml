@@ -37,6 +37,8 @@ dependencies:
   cupertino_icons: ^1.0.8
   http: ^1.7.0
   flutter_secure_storage: ^11.2.0
+  image_picker: ^1.2.4
+  google_mlkit_text_recognition: ^1.0.3
 
 dev_dependencies:
   flutter_test:

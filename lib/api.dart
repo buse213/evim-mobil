@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
@@ -150,32 +151,53 @@ class Api {
     return User.fromJson(data['user'] as Map<String, dynamic>);
   }
 
-  // Bütün istekler buradan geçer.
+  // JSON gönderir, JSON alır.
   Future<dynamic> send(
     String method,
     String path, [
     Map<String, Object>? body,
   ]) async {
+    final response = await _request(
+      method,
+      path,
+      type: 'application/json',
+      bytes: body == null ? null : utf8.encode(jsonEncode(body)),
+    );
+    return jsonDecode(response.body);
+  }
+
+  // Dosya gönderir (fotoğraf gibi).
+  Future<void> upload(String path, Uint8List bytes) =>
+      _request('PUT', path, type: 'application/octet-stream', bytes: bytes);
+
+  // Dosya indirir.
+  Future<Uint8List> download(String path) async =>
+      (await _request('GET', path)).bodyBytes;
+
+  // Bütün istekler buradan geçer.
+  Future<http.Response> _request(
+    String method,
+    String path, {
+    String? type,
+    List<int>? bytes,
+  }) async {
     final request = http.Request(method, Uri.parse('$_baseUrl$path'));
     if (_token != null) request.headers['Authorization'] = 'Bearer $_token';
-    if (body != null) {
-      request.headers['Content-Type'] = 'application/json';
-      request.body = jsonEncode(body);
+    if (bytes != null) {
+      if (type != null) request.headers['Content-Type'] = type;
+      request.bodyBytes = bytes;
     }
 
     final response = await request
         .send()
         .then(http.Response.fromStream)
-        .timeout(const Duration(seconds: 10));
+        .timeout(const Duration(seconds: 20));
 
-    final dynamic data = jsonDecode(response.body);
     if (response.statusCode >= 400) {
-      throw ApiException(
-        response.statusCode,
-        (data as Map<String, dynamic>)['error'] as String,
-      );
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      throw ApiException(response.statusCode, data['error'] as String);
     }
-    return data;
+    return response;
   }
 }
 

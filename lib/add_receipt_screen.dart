@@ -1,6 +1,10 @@
+import 'dart:io';
+
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
+import 'receipt_scanner.dart';
 import 'receipts.dart';
 
 class AddReceiptScreen extends StatefulWidget {
@@ -29,7 +33,9 @@ class _AddReceiptScreenState extends State<AddReceiptScreen> {
   DateTime _date = DateTime.now();
   int _warrantyMonths = 24;
   bool _isPrivate = false;
-  bool _saving = false;
+  bool _busy = false;
+  XFile? _photo;
+  String? _info;
   String? _error;
 
   @override
@@ -38,6 +44,53 @@ class _AddReceiptScreenState extends State<AddReceiptScreen> {
     _store.dispose();
     _amount.dispose();
     super.dispose();
+  }
+
+  // Fotoğrafı alır, okur ve formu doldurur. Son kontrol kullanıcıda.
+  Future<void> _scan(ImageSource source) async {
+    setState(() {
+      _busy = true;
+      _info = null;
+      _error = null;
+    });
+    try {
+      final photo = await ImagePicker().pickImage(
+        source: source,
+        maxWidth: 2000,
+        maxHeight: 2000,
+        imageQuality: 85,
+      );
+      if (photo == null || !mounted) return;
+      setState(() => _photo = photo);
+
+      final result = await scanReceipt(photo.path);
+      if (!mounted) return;
+      final store = result.store;
+      final amount = result.amountKurus;
+      final date = result.date;
+      setState(() {
+        if (store != null) _store.text = store;
+        if (amount != null) {
+          _amount.text = formatKurus(amount).replaceAll(' TL', '');
+        }
+        if (date != null) _date = date;
+        final missing = [
+          if (store == null) 'mağaza',
+          if (amount == null) 'tutar',
+          if (date == null) 'tarih',
+        ];
+        _info = missing.isEmpty
+            ? 'Fiş okundu. Kaydetmeden önce bilgileri kontrol et.'
+            : 'Okunamayan: ${missing.join(', ')}. Elle doldur, '
+                  'diğerlerini de kontrol et.';
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Fiş okunamadı, bilgileri elle gir');
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _pickDate() async {
@@ -59,11 +112,12 @@ class _AddReceiptScreenState extends State<AddReceiptScreen> {
     }
 
     setState(() {
-      _saving = true;
+      _busy = true;
       _error = null;
     });
+    final String id;
     try {
-      await api.addReceipt(
+      id = await api.addReceipt(
         widget.home.id,
         product: _product.text,
         store: _store.text,
@@ -72,14 +126,35 @@ class _AddReceiptScreenState extends State<AddReceiptScreen> {
         warrantyMonths: _warrantyMonths,
         isPrivate: _isPrivate,
       );
-      if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _saving = false;
+        _busy = false;
         _error = errorText(e);
       });
+      return;
     }
+
+    // Fiş kaydedildi. Fotoğraf yüklenemezse fişi tekrar ekletme.
+    final photo = _photo;
+    if (photo != null) {
+      try {
+        await api.upload(
+          '/homes/${widget.home.id}/receipts/$id/photo',
+          await photo.readAsBytes(),
+        );
+      } catch (e) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Fiş kaydedildi ama fotoğraf yüklenemedi: ${errorText(e)}',
+            ),
+          ),
+        );
+      }
+    }
+    if (mounted) Navigator.of(context).pop(true);
   }
 
   Widget _field(
@@ -103,6 +178,52 @@ class _AddReceiptScreenState extends State<AddReceiptScreen> {
     );
   }
 
+  Widget _photoSection() {
+    final photo = _photo;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (photo != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Image.file(
+                File(photo.path),
+                height: 200,
+                fit: BoxFit.cover,
+              ),
+            ),
+          ),
+        Row(
+          children: [
+            Expanded(
+              child: FilledButton.tonalIcon(
+                onPressed: _busy ? null : () => _scan(ImageSource.camera),
+                icon: const Icon(Icons.photo_camera),
+                label: const Text('Fişi çek'),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: _busy ? null : () => _scan(ImageSource.gallery),
+                icon: const Icon(Icons.photo_library),
+                label: const Text('Galeri'),
+              ),
+            ),
+          ],
+        ),
+        if (_info != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text(_info!),
+          ),
+        const SizedBox(height: 24),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -111,6 +232,7 @@ class _AddReceiptScreenState extends State<AddReceiptScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            _photoSection(),
             _field(_product, 'Ürün'),
             _field(_store, 'Mağaza (isteğe bağlı)'),
             _field(
@@ -162,8 +284,8 @@ class _AddReceiptScreenState extends State<AddReceiptScreen> {
               ),
             const SizedBox(height: 16),
             FilledButton(
-              onPressed: _saving ? null : _save,
-              child: Text(_saving ? 'Kaydediliyor...' : 'Kaydet'),
+              onPressed: _busy ? null : _save,
+              child: Text(_busy ? 'Bekle...' : 'Kaydet'),
             ),
           ],
         ),
