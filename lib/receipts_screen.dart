@@ -5,6 +5,7 @@ import 'api.dart';
 import 'live.dart';
 import 'receipt_photo_screen.dart';
 import 'receipts.dart';
+import 'reminders.dart';
 
 class ReceiptsScreen extends StatefulWidget {
   const ReceiptsScreen({super.key, required this.home});
@@ -38,6 +39,7 @@ class _ReceiptsScreenState extends State<ReceiptsScreen> {
     final load = ++_lastLoad;
     try {
       final receipts = await api.receipts(widget.home.id);
+      syncReminders();
       if (!mounted || load != _lastLoad) return;
       setState(() {
         _receipts = receipts;
@@ -96,6 +98,14 @@ class _ReceiptsScreenState extends State<ReceiptsScreen> {
             ReceiptPhotoScreen(home: widget.home, receipt: receipt),
       ),
     );
+  }
+
+  Future<void> _testReminder() async {
+    final count = await testReminder();
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('$count hatırlatma kurulu')));
   }
 
   IconData _icon(Receipt receipt) {
@@ -182,7 +192,16 @@ class _ReceiptsScreenState extends State<ReceiptsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Fişler ve garantiler')),
+      appBar: AppBar(
+        title: const Text('Fişler ve garantiler'),
+        actions: [
+          IconButton(
+            tooltip: 'Bildirimi dene',
+            icon: const Icon(Icons.notifications_active),
+            onPressed: _testReminder,
+          ),
+        ],
+      ),
       body: _body(),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _add,

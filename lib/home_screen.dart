@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'api.dart';
 import 'auth_screen.dart';
 import 'members_screen.dart';
+import 'reminders.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.user});
@@ -21,6 +22,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _load();
+    syncReminders();
   }
 
   Future<void> _load() async {
@@ -79,6 +81,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _logout() {
     api.logout();
+    clearReminders();
     Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(builder: (_) => const AuthScreen()),
     );
