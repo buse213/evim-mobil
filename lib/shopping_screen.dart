@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
+import 'live.dart';
 
 class ShoppingScreen extends StatefulWidget {
   const ShoppingScreen({super.key, required this.home});
@@ -13,31 +14,38 @@ class ShoppingScreen extends StatefulWidget {
 
 class _ShoppingScreenState extends State<ShoppingScreen> {
   final _input = TextEditingController();
+  late final LiveConnection _live;
   List<Item>? _items;
   String? _error;
+  int _lastLoad = 0;
 
   @override
   void initState() {
     super.initState();
     _load();
+    _live = LiveConnection(widget.home.id, _load);
   }
 
   @override
   void dispose() {
+    _live.close();
     _input.dispose();
     super.dispose();
   }
 
   Future<void> _load() async {
+    // Üst üste yüklemelerde sadece en sonuncusunun cevabı kullanılır.
+    final load = ++_lastLoad;
     try {
       final items = await api.items(widget.home.id);
-      if (!mounted) return;
+      if (!mounted || load != _lastLoad) return;
       setState(() {
         _items = items;
         _error = null;
       });
     } catch (e) {
-      if (mounted) setState(() => _error = errorText(e));
+      if (!mounted || load != _lastLoad) return;
+      setState(() => _error = errorText(e));
     }
   }
 
@@ -67,7 +75,7 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
   }
 
   void _delete(Item item) {
-    setState(() => _items!.remove(item));
+    setState(() => _items!.removeWhere((i) => i.id == item.id));
     _run(() => api.deleteItem(widget.home.id, item.id));
   }
 
