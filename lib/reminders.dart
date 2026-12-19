@@ -2,6 +2,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 
 import 'api.dart';
+import 'bills.dart';
 import 'pantry.dart';
 import 'receipts.dart';
 
@@ -20,6 +21,14 @@ const _pantry = NotificationDetails(
     'pantry',
     'Dolap hatırlatmaları',
     channelDescription: 'Son kullanma tarihi yaklaşan ürünler',
+  ),
+);
+
+const _bills = NotificationDetails(
+  android: AndroidNotificationDetails(
+    'bills',
+    'Ödeme hatırlatmaları',
+    channelDescription: 'Günü yaklaşan düzenli ödemeler',
   ),
 );
 
@@ -80,6 +89,20 @@ Future<List<_Reminder>> _collect() async {
             'Son kullanma tarihi yaklaşıyor',
             '${item.name} için $days gün kaldı',
             _pantry,
+          ),
+        );
+      }
+    }
+    for (final bill in await api.bills(home.id)) {
+      for (final days in [3, 0]) {
+        reminders.add(
+          _Reminder(
+            _before(bill.nextDue, days),
+            'Ödeme günü yaklaşıyor',
+            days == 0
+                ? '${bill.title} için bugün son gün'
+                : '${bill.title} için $days gün kaldı',
+            _bills,
           ),
         );
       }
