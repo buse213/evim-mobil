@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
+import 'pantry_screen.dart';
 import 'receipts_screen.dart';
 import 'shopping_screen.dart';
 
@@ -49,6 +50,11 @@ class _MembersScreenState extends State<MembersScreen> {
             Icons.shopping_cart,
             'Alışveriş listesi',
             ShoppingScreen(home: widget.home),
+          ),
+          _module(
+            Icons.kitchen,
+            'Dolapta ne var?',
+            PantryScreen(home: widget.home),
           ),
           _module(
             Icons.receipt_long,

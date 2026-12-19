@@ -2,18 +2,35 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 
 import 'api.dart';
+import 'pantry.dart';
 import 'receipts.dart';
 
-const _daysBefore = [30, 7];
 const _maxReminders = 200; // Android'in alarm sınırının altında kalmak için.
 
-const _details = NotificationDetails(
+const _warranty = NotificationDetails(
   android: AndroidNotificationDetails(
     'warranty',
     'Garanti hatırlatmaları',
     channelDescription: 'Garantisi bitmek üzere olan ürünler',
   ),
 );
+
+const _pantry = NotificationDetails(
+  android: AndroidNotificationDetails(
+    'pantry',
+    'Dolap hatırlatmaları',
+    channelDescription: 'Son kullanma tarihi yaklaşan ürünler',
+  ),
+);
+
+class _Reminder {
+  _Reminder(this.time, this.title, this.body, this.details);
+
+  final DateTime time;
+  final String title;
+  final String body;
+  final NotificationDetails details;
+}
 
 final _plugin = FlutterLocalNotificationsPlugin();
 Future<void>? _ready;
@@ -32,40 +49,66 @@ Future<void> _prepare() async {
       ?.requestNotificationsPermission();
 }
 
-// Bütün evlerdeki garantilere bakıp hatırlatmaları baştan kurar.
+// Verilen günden "days" gün önce, saat 10.00.
+DateTime _before(DateTime date, int days) =>
+    DateTime(date.year, date.month, date.day - days, 10);
+
+Future<List<_Reminder>> _collect() async {
+  final reminders = <_Reminder>[];
+  for (final home in await api.homes()) {
+    for (final receipt in await api.receipts(home.id)) {
+      final end = receipt.warrantyEnd;
+      if (end == null) continue;
+      for (final days in [30, 7]) {
+        reminders.add(
+          _Reminder(
+            _before(end, days),
+            'Garanti bitiyor',
+            '${receipt.product} için $days gün kaldı',
+            _warranty,
+          ),
+        );
+      }
+    }
+    for (final item in await api.pantry(home.id)) {
+      final date = item.expiresOn;
+      if (date == null) continue;
+      for (final days in [3, 1]) {
+        reminders.add(
+          _Reminder(
+            _before(date, days),
+            'Son kullanma tarihi yaklaşıyor',
+            '${item.name} için $days gün kaldı',
+            _pantry,
+          ),
+        );
+      }
+    }
+  }
+  final now = DateTime.now();
+  reminders
+    ..removeWhere((r) => !r.time.isAfter(now))
+    ..sort((a, b) => a.time.compareTo(b.time));
+  return reminders;
+}
+
+// Bütün evlere bakıp hatırlatmaları baştan kurar.
 Future<void> syncReminders() async {
   final run = ++_lastRun;
   try {
-    final now = DateTime.now();
-    final reminders = <({DateTime time, String body})>[];
-    for (final home in await api.homes()) {
-      for (final receipt in await api.receipts(home.id)) {
-        final end = receipt.warrantyEnd;
-        if (end == null) continue;
-        for (final days in _daysBefore) {
-          final time = DateTime(end.year, end.month, end.day - days, 10);
-          if (time.isAfter(now)) {
-            reminders.add((
-              time: time,
-              body: '${receipt.product} için $days gün kaldı',
-            ));
-          }
-        }
-      }
-    }
+    final reminders = await _collect();
     if (run != _lastRun) return; // Daha yeni bir eşitleme başladı.
 
     await (_ready ??= _prepare());
     await _plugin.cancelAllPendingNotifications();
-    reminders.sort((a, b) => a.time.compareTo(b.time));
     for (final (index, reminder) in reminders.take(_maxReminders).indexed) {
       if (run != _lastRun) return;
       await _plugin.zonedSchedule(
         id: index + 1,
-        title: 'Garanti bitiyor',
+        title: reminder.title,
         body: reminder.body,
         scheduledDate: tz.TZDateTime.from(reminder.time, tz.UTC),
-        notificationDetails: _details,
+        notificationDetails: reminder.details,
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       );
     }
@@ -88,7 +131,7 @@ Future<int> testReminder() async {
     id: 0,
     title: 'Garanti bitiyor',
     body: 'Bu bir deneme bildirimi',
-    notificationDetails: _details,
+    notificationDetails: _warranty,
   );
   return (await _plugin.pendingNotificationRequests()).length;
 }
