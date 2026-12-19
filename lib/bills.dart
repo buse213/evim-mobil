@@ -9,6 +9,7 @@ class Bill {
     required this.amountKurus,
     required this.periodMonths,
     required this.nextDue,
+    required this.sharedWith,
     required this.isMine,
   });
 
@@ -19,6 +20,7 @@ class Bill {
     amountKurus: json['amount_kurus'] as int?,
     periodMonths: json['period_months'] as int,
     nextDue: DateTime.parse(json['next_due'] as String),
+    sharedWith: (json['shared_with'] as List<dynamic>).cast<String>(),
     isMine: json['is_mine'] as bool,
   );
 
@@ -28,7 +30,10 @@ class Bill {
   final int? amountKurus; // Her ay değişiyorsa null.
   final int periodMonths;
   final DateTime nextDue;
+  final List<String> sharedWith; // Boşsa evdeki herkes.
   final bool isMine;
+
+  String get sharedText => sharedWith.isEmpty ? 'Herkes' : sharedWith.join(', ');
 
   // Ödeme gününe kaç gün kaldı? Eksiyse gecikmiş.
   int get daysLeft {
@@ -47,6 +52,7 @@ extension BillsApi on Api {
     return [for (final b in data) Bill.fromJson(b as Map<String, dynamic>)];
   }
 
+  // participants boşsa evdeki herkes bölüşür.
   Future<void> addBill(
     String homeId, {
     required String title,
@@ -54,12 +60,14 @@ extension BillsApi on Api {
     required int? amountKurus,
     required int periodMonths,
     required DateTime nextDue,
+    required List<String> participants,
   }) => send('POST', '/homes/$homeId/bills', {
     'title': title,
     'category': category,
     'amount_kurus': ?amountKurus,
     'period_months': periodMonths,
     'next_due': _isoDate(nextDue),
+    'participants': participants,
   });
 
   Future<void> deleteBill(String homeId, String billId) =>

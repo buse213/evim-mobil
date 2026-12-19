@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'add_bill_screen.dart';
 import 'api.dart';
 import 'bills.dart';
+import 'expenses.dart';
 import 'live.dart';
 import 'receipts.dart' show formatDate, formatKurus, parseKurus;
 import 'reminders.dart';
@@ -56,8 +57,18 @@ class _BillsScreenState extends State<BillsScreen> {
   }
 
   Future<void> _add() async {
+    final DebtSummary debts; // Evdeki kişilerin listesi buradan geliyor.
+    try {
+      debts = await api.debts(widget.home.id);
+    } catch (e) {
+      if (mounted) _message(errorText(e));
+      return;
+    }
+    if (!mounted) return;
     final added = await Navigator.of(context).push(
-      MaterialPageRoute<bool>(builder: (_) => AddBillScreen(home: widget.home)),
+      MaterialPageRoute<bool>(
+        builder: (_) => AddBillScreen(home: widget.home, debts: debts),
+      ),
     );
     if (added == true && mounted) await _load();
   }
@@ -73,9 +84,10 @@ class _BillsScreenState extends State<BillsScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Sen ödemişsin gibi masraflara eklenir ve evdekilere eşit '
-              'bölünür. Uygulama para göndermez.',
+            Text(
+              'Masraflara senin ödemen olarak eklenir.\n'
+              'Bölüşen: ${bill.sharedText}\n'
+              'Uygulama para göndermez.',
             ),
             const SizedBox(height: 16),
             TextFormField(
@@ -177,6 +189,7 @@ class _BillsScreenState extends State<BillsScreen> {
                     '${amount == null ? 'Tutar değişiyor' : formatKurus(amount)}'
                     ' • ${bill.periodMonths == 12 ? 'Her yıl' : 'Her ay'}',
                   ),
+                  Text('Bölüşen: ${bill.sharedText}'),
                   Text(
                     '$status (${formatDate(bill.nextDue)})',
                     style: TextStyle(
