@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'api.dart';
 import 'auth_screen.dart';
 import 'members_screen.dart';
+import 'network_alerts.dart';
 import 'reminders.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -15,6 +16,7 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  NetworkAlerts? _alerts;
   List<Home>? _homes;
   String? _error;
 
@@ -25,10 +27,18 @@ class _HomeScreenState extends State<HomeScreen> {
     syncReminders();
   }
 
+  @override
+  void dispose() {
+    _alerts?.close();
+    super.dispose();
+  }
+
   Future<void> _load() async {
     try {
       final homes = await api.homes();
       if (!mounted) return;
+      _alerts?.close();
+      _alerts = NetworkAlerts(homes);
       setState(() {
         _homes = homes;
         _error = null;

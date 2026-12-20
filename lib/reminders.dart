@@ -158,3 +158,24 @@ Future<int> testReminder() async {
   );
   return (await _plugin.pendingNotificationRequests()).length;
 }
+
+const _network = NotificationDetails(
+  android: AndroidNotificationDetails(
+    'network',
+    'Yeni cihaz uyarıları',
+    channelDescription: "Ev Wi-Fi'ına bağlanan yeni cihazlar",
+    importance: Importance.high,
+    priority: Priority.high,
+  ),
+);
+
+// Hemen bildirim gösterir. Numarası hatırlatmalarla (1-200) çakışmaz.
+Future<void> showNetworkAlert(String body) async {
+  await (_ready ??= _prepare());
+  await _plugin.show(
+    id: 1000,
+    title: "Wi-Fi'ına yeni cihaz bağlandı",
+    body: body,
+    notificationDetails: _network,
+  );
+}
