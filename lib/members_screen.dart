@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'api.dart';
 import 'bills_screen.dart';
 import 'expenses_screen.dart';
+import 'network_screen.dart';
 import 'pantry_screen.dart';
 import 'receipts_screen.dart';
 import 'shopping_screen.dart';
@@ -72,6 +73,11 @@ class _MembersScreenState extends State<MembersScreen> {
             Icons.receipt_long,
             'Fişler ve garantiler',
             ReceiptsScreen(home: widget.home),
+          ),
+          _module(
+            Icons.wifi,
+            'Evdeki ağ',
+            NetworkScreen(home: widget.home),
           ),
           Card(
             child: ListTile(
