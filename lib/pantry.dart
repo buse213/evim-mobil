@@ -66,6 +66,16 @@ extension PantryApi on Api {
     if (expiresOn != null) 'expires_on': _isoDate(expiresOn),
   });
 
+  Future<void> updatePantryItem(
+    String homeId,
+    String itemId, {
+    required String name,
+    required DateTime? expiresOn,
+  }) => send('PUT', '/homes/$homeId/pantry/$itemId', {
+    'name': name,
+    'expires_on': expiresOn == null ? '' : _isoDate(expiresOn),
+  });
+
   Future<void> finishPantryItem(
     String homeId,
     String itemId, {

@@ -82,13 +82,14 @@ class _ReceiptsScreenState extends State<ReceiptsScreen> {
     }
   }
 
-  Future<void> _add() async {
-    final added = await Navigator.of(context).push(
+  // receipt verilirse düzenleme ekranı açılır.
+  Future<void> _open([Receipt? receipt]) async {
+    final saved = await Navigator.of(context).push(
       MaterialPageRoute<bool>(
-        builder: (_) => AddReceiptScreen(home: widget.home),
+        builder: (_) => AddReceiptScreen(home: widget.home, receipt: receipt),
       ),
     );
-    if (added == true && mounted) await _load();
+    if (saved == true && mounted) await _load();
   }
 
   void _openPhoto(Receipt receipt) {
@@ -156,10 +157,14 @@ class _ReceiptsScreenState extends State<ReceiptsScreen> {
         ),
         onTap: receipt.hasPhoto ? () => _openPhoto(receipt) : null,
         trailing: receipt.isMine
-            ? IconButton(
-                tooltip: 'Sil',
-                icon: const Icon(Icons.delete_outline),
-                onPressed: () => _delete(receipt),
+            ? PopupMenuButton<String>(
+                tooltip: 'Seçenekler',
+                onSelected: (choice) =>
+                    choice == 'edit' ? _open(receipt) : _delete(receipt),
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'edit', child: Text('Düzenle')),
+                  PopupMenuItem(value: 'delete', child: Text('Sil')),
+                ],
               )
             : null,
       ),
@@ -204,7 +209,7 @@ class _ReceiptsScreenState extends State<ReceiptsScreen> {
       ),
       body: _body(),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: _add,
+        onPressed: _open,
         icon: const Icon(Icons.add),
         label: const Text('Fiş ekle'),
       ),

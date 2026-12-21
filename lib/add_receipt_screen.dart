@@ -7,10 +7,15 @@ import 'api.dart';
 import 'receipt_scanner.dart';
 import 'receipts.dart';
 
+// Düzenlerken tutar kutusuna "1.234,50" yazılır.
+String? _amountText(int? kurus) =>
+    kurus == null ? null : formatKurus(kurus).replaceAll(' TL', '');
+
 class AddReceiptScreen extends StatefulWidget {
-  const AddReceiptScreen({super.key, required this.home});
+  const AddReceiptScreen({super.key, required this.home, this.receipt});
 
   final Home home;
+  final Receipt? receipt; // Verilirse düzenleme ekranı olur.
 
   @override
   State<AddReceiptScreen> createState() => _AddReceiptScreenState();
@@ -26,17 +31,29 @@ class _AddReceiptScreenState extends State<AddReceiptScreen> {
     60: '5 yıl',
   };
 
-  final _product = TextEditingController();
-  final _store = TextEditingController();
-  final _amount = TextEditingController();
+  late final Receipt? _old = widget.receipt;
+  late final _product = TextEditingController(text: _old?.product);
+  late final _store = TextEditingController(text: _old?.store);
+  late final _amount = TextEditingController(
+    text: _amountText(_old?.amountKurus),
+  );
 
-  DateTime _date = DateTime.now();
-  int _warrantyMonths = 24;
-  bool _isPrivate = false;
+  late DateTime _date = _old?.purchaseDate ?? DateTime.now();
+  late int _warrantyMonths = _old?.warrantyMonths ?? 24;
+  late bool _isPrivate = _old?.isPrivate ?? false;
   bool _busy = false;
   XFile? _photo;
-  String? _info;
+  late String? _info = (_old?.hasPhoto ?? false)
+      ? 'Kayıtlı fotoğrafı var. Yenisini seçersen değişir.'
+      : null;
   String? _error;
+
+  // Eski fişin garantisi listede yoksa o da seçenek olur (ör. 18 ay).
+  Map<int, String> get _options => {
+    ..._warrantyOptions,
+    if (!_warrantyOptions.containsKey(_warrantyMonths))
+      _warrantyMonths: '$_warrantyMonths ay',
+  };
 
   @override
   void dispose() {
@@ -117,8 +134,9 @@ class _AddReceiptScreenState extends State<AddReceiptScreen> {
     });
     final String id;
     try {
-      id = await api.addReceipt(
+      id = await api.saveReceipt(
         widget.home.id,
+        receiptId: _old?.id,
         product: _product.text,
         store: _store.text,
         amountKurus: amount,
@@ -227,7 +245,9 @@ class _AddReceiptScreenState extends State<AddReceiptScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Fiş ekle')),
+      appBar: AppBar(
+        title: Text(_old == null ? 'Fiş ekle' : 'Fişi düzenle'),
+      ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(16),
@@ -257,7 +277,7 @@ class _AddReceiptScreenState extends State<AddReceiptScreen> {
             Wrap(
               spacing: 8,
               children: [
-                for (final option in _warrantyOptions.entries)
+                for (final option in _options.entries)
                   ChoiceChip(
                     label: Text(option.value),
                     selected: _warrantyMonths == option.key,

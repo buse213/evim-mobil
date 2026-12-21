@@ -7,6 +7,7 @@ class Receipt {
     required this.store,
     required this.amountKurus,
     required this.purchaseDate,
+    required this.warrantyMonths,
     required this.warrantyEnd,
     required this.isPrivate,
     required this.addedBy,
@@ -22,6 +23,7 @@ class Receipt {
       store: json['store'] as String,
       amountKurus: json['amount_kurus'] as int?,
       purchaseDate: DateTime.parse(json['purchase_date'] as String),
+      warrantyMonths: json['warranty_months'] as int,
       warrantyEnd: end == null ? null : DateTime.parse(end),
       isPrivate: json['is_private'] as bool,
       addedBy: json['added_by'] as String,
@@ -35,6 +37,7 @@ class Receipt {
   final String store;
   final int? amountKurus;
   final DateTime purchaseDate;
+  final int warrantyMonths;
   final DateTime? warrantyEnd;
   final bool isPrivate;
   final String addedBy;
@@ -60,8 +63,11 @@ extension ReceiptsApi on Api {
     return [for (final r in data) Receipt.fromJson(r as Map<String, dynamic>)];
   }
 
-  Future<String> addReceipt(
+  // receiptId verilirse o fiş değiştirilir, yoksa yenisi eklenir.
+  // Fişin kimliğini döndürür (fotoğraf yüklemek için).
+  Future<String> saveReceipt(
     String homeId, {
+    String? receiptId,
     required String product,
     required String store,
     required int? amountKurus,
@@ -69,7 +75,7 @@ extension ReceiptsApi on Api {
     required int warrantyMonths,
     required bool isPrivate,
   }) async {
-    final data = await send('POST', '/homes/$homeId/receipts', {
+    final body = <String, Object>{
       'product': product,
       'store': store,
       'amount_kurus': ?amountKurus,
@@ -77,7 +83,10 @@ extension ReceiptsApi on Api {
           '${purchaseDate.year}-${_two(purchaseDate.month)}-${_two(purchaseDate.day)}',
       'warranty_months': warrantyMonths,
       'is_private': isPrivate,
-    });
+    };
+    final data = receiptId == null
+        ? await send('POST', '/homes/$homeId/receipts', body)
+        : await send('PUT', '/homes/$homeId/receipts/$receiptId', body);
     return (data as Map<String, dynamic>)['id'] as String;
   }
 

@@ -6,19 +6,21 @@ import 'pantry.dart';
 import 'receipts.dart' show formatDate;
 
 class AddPantryScreen extends StatefulWidget {
-  const AddPantryScreen({super.key, required this.home});
+  const AddPantryScreen({super.key, required this.home, this.item});
 
   final Home home;
+  final PantryItem? item; // Verilirse düzenleme ekranı olur.
 
   @override
   State<AddPantryScreen> createState() => _AddPantryScreenState();
 }
 
 class _AddPantryScreenState extends State<AddPantryScreen> {
-  final _name = TextEditingController();
+  late final PantryItem? _old = widget.item;
+  late final _name = TextEditingController(text: _old?.name);
 
   String? _barcode;
-  DateTime? _expiresOn;
+  late DateTime? _expiresOn = _old?.expiresOn;
   bool _busy = false;
   String? _info;
   String? _error;
@@ -75,12 +77,22 @@ class _AddPantryScreenState extends State<AddPantryScreen> {
       _error = null;
     });
     try {
-      await api.addPantryItem(
-        widget.home.id,
-        name: _name.text,
-        barcode: _barcode,
-        expiresOn: _expiresOn,
-      );
+      final old = _old;
+      if (old == null) {
+        await api.addPantryItem(
+          widget.home.id,
+          name: _name.text,
+          barcode: _barcode,
+          expiresOn: _expiresOn,
+        );
+      } else {
+        await api.updatePantryItem(
+          widget.home.id,
+          old.id,
+          name: _name.text,
+          expiresOn: _expiresOn,
+        );
+      }
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
       if (!mounted) return;
@@ -95,16 +107,20 @@ class _AddPantryScreenState extends State<AddPantryScreen> {
   Widget build(BuildContext context) {
     final expiresOn = _expiresOn;
     return Scaffold(
-      appBar: AppBar(title: const Text('Dolaba ekle')),
+      appBar: AppBar(
+        title: Text(_old == null ? 'Dolaba ekle' : 'Ürünü düzenle'),
+      ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            FilledButton.tonalIcon(
-              onPressed: _busy ? null : _scan,
-              icon: const Icon(Icons.qr_code_scanner),
-              label: Text(_barcode == null ? 'Barkod okut' : 'Tekrar okut'),
-            ),
+            // Barkod sadece yeni ürün eklerken okutulur.
+            if (_old == null)
+              FilledButton.tonalIcon(
+                onPressed: _busy ? null : _scan,
+                icon: const Icon(Icons.qr_code_scanner),
+                label: Text(_barcode == null ? 'Barkod okut' : 'Tekrar okut'),
+              ),
             if (_barcode != null)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
@@ -115,7 +131,7 @@ class _AddPantryScreenState extends State<AddPantryScreen> {
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(_info!),
               ),
-            const SizedBox(height: 24),
+            if (_old == null) const SizedBox(height: 24),
             TextField(
               controller: _name,
               textCapitalization: TextCapitalization.sentences,

@@ -55,13 +55,14 @@ class _PantryScreenState extends State<PantryScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
-  Future<void> _add() async {
-    final added = await Navigator.of(context).push(
+  // item verilirse düzenleme ekranı açılır.
+  Future<void> _open([PantryItem? item]) async {
+    final saved = await Navigator.of(context).push(
       MaterialPageRoute<bool>(
-        builder: (_) => AddPantryScreen(home: widget.home),
+        builder: (_) => AddPantryScreen(home: widget.home, item: item),
       ),
     );
-    if (added == true && mounted) await _load();
+    if (saved == true && mounted) await _load();
   }
 
   Future<void> _finish(PantryItem item) async {
@@ -124,6 +125,7 @@ class _PantryScreenState extends State<PantryScreen> {
         leading: const Icon(Icons.kitchen),
         title: Text(item.name),
         subtitle: _status(item),
+        onTap: () => _open(item),
         trailing: IconButton(
           tooltip: 'Bitti',
           icon: const Icon(Icons.check_circle_outline),
@@ -162,7 +164,7 @@ class _PantryScreenState extends State<PantryScreen> {
       appBar: AppBar(title: const Text('Dolapta ne var?')),
       body: _body(),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: _add,
+        onPressed: _open,
         icon: const Icon(Icons.add),
         label: const Text('Ürün ekle'),
       ),
