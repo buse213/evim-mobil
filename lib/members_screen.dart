@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'activity.dart';
+import 'activity_screen.dart';
 import 'api.dart';
 import 'bills_screen.dart';
 import 'chores_screen.dart';
@@ -24,6 +26,7 @@ class _MembersScreenState extends State<MembersScreen> {
   late final LiveConnection _live;
   late String _inviteCode = widget.home.inviteCode;
   List<Member>? _members;
+  List<Activity> _activity = [];
   String? _error;
   int _lastLoad = 0;
 
@@ -48,9 +51,11 @@ class _MembersScreenState extends State<MembersScreen> {
     final load = ++_lastLoad;
     try {
       final members = await api.members(widget.home.id);
+      final activity = await api.activity(widget.home.id);
       if (!mounted || load != _lastLoad) return;
       setState(() {
         _members = members;
+        _activity = activity;
         _error = null;
       });
     } catch (e) {
@@ -156,6 +161,37 @@ class _MembersScreenState extends State<MembersScreen> {
     );
   }
 
+  // Son 3 olay ve tamamını gösteren bağlantı.
+  Widget _activityCard() {
+    if (_activity.isEmpty) return const SizedBox.shrink();
+    return Card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: Text(
+              'Son olanlar',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+          ),
+          for (final item in _activity.take(3)) ActivityTile(activity: item),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => ActivityScreen(home: widget.home),
+                ),
+              ),
+              child: const Text('Tümünü gör'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _memberList() {
     final members = _members;
     if (_error != null) return Text('$_error');
@@ -189,6 +225,7 @@ class _MembersScreenState extends State<MembersScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          _activityCard(),
           _module(
             Icons.shopping_cart,
             'Alışveriş listesi',
