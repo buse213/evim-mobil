@@ -85,6 +85,7 @@ class Api {
   String? _token;
 
   // Uygulama açılırken kayıtlı oturum varsa kullanıcıyı getirir.
+  // Sunucuya ulaşılamazsa hata fırlatır, oturum silinmez.
   Future<User?> restore() async {
     _token = await _storage.read(key: _tokenKey);
     if (_token == null) return null;
@@ -93,7 +94,7 @@ class Api {
       return User.fromJson(data);
     } on ApiException catch (e) {
       if (e.status != 401) rethrow;
-      await logout(); // Oturumun süresi dolmuş.
+      await _forget(); // Oturumun süresi dolmuş.
       return null;
     }
   }
@@ -108,7 +109,25 @@ class Api {
   Future<User> login(String email, String password) =>
       _auth('/auth/login', {'email': email, 'password': password});
 
+  // Oturumu hem telefondan hem sunucudan siler.
   Future<void> logout() async {
+    // Anahtar önce alınır: hemen yeni giriş yapılırsa o oturum silinmesin.
+    final token = _token;
+    await _forget();
+    if (token == null) return;
+    try {
+      await http
+          .post(
+            Uri.parse('$_baseUrl/auth/logout'),
+            headers: {'Authorization': 'Bearer $token'},
+          )
+          .timeout(const Duration(seconds: 10));
+    } catch (_) {
+      // Sunucu kapalıysa oturum 30 gün sonra kendiliğinden silinir.
+    }
+  }
+
+  Future<void> _forget() async {
     _token = null;
     await _storage.delete(key: _tokenKey);
   }
