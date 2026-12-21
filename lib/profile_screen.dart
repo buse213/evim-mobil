@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'api.dart';
 import 'auth_screen.dart';
 import 'reminders.dart';
+import 'theme.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key, required this.user});
@@ -158,6 +159,33 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   onTap: _changePassword,
                 ),
               ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text('Görünüm', style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 8),
+          ValueListenableBuilder<ThemeMode>(
+            valueListenable: themeMode,
+            builder: (context, mode, _) => SegmentedButton<ThemeMode>(
+              segments: const [
+                ButtonSegment(
+                  value: ThemeMode.system,
+                  icon: Icon(Icons.brightness_auto),
+                  label: Text('Telefona göre'),
+                ),
+                ButtonSegment(
+                  value: ThemeMode.light,
+                  icon: Icon(Icons.light_mode),
+                  label: Text('Açık'),
+                ),
+                ButtonSegment(
+                  value: ThemeMode.dark,
+                  icon: Icon(Icons.dark_mode),
+                  label: Text('Koyu'),
+                ),
+              ],
+              selected: {mode},
+              onSelectionChanged: (selection) => setTheme(selection.first),
             ),
           ),
           const SizedBox(height: 24),

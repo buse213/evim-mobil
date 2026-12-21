@@ -3,8 +3,12 @@ import 'package:material_ui/material_ui.dart';
 import 'api.dart';
 import 'auth_screen.dart';
 import 'home_screen.dart';
+import 'theme.dart';
 
-void main() {
+Future<void> main() async {
+  // Kayıtlı tema, ilk ekran çizilmeden okunur. Yoksa ekran bir an yanlış renkte açılır.
+  WidgetsFlutterBinding.ensureInitialized();
+  await loadTheme();
   runApp(const EvimApp());
 }
 
@@ -13,17 +17,20 @@ class EvimApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Evim',
-      debugShowCheckedModeBanner: false,
-      // Takvim, saat seçici ve düğmeler Türkçe olsun.
-      locale: const Locale('tr'),
-      supportedLocales: const [Locale('tr')],
-      localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: themeMode,
+      builder: (context, mode, _) => MaterialApp(
+        title: 'Evim',
+        debugShowCheckedModeBanner: false,
+        // Takvim, saat seçici ve düğmeler Türkçe olsun.
+        locale: const Locale('tr'),
+        supportedLocales: const [Locale('tr')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        theme: buildTheme(Brightness.light),
+        darkTheme: buildTheme(Brightness.dark),
+        themeMode: mode,
+        home: const StartScreen(),
       ),
-      home: const StartScreen(),
     );
   }
 }
