@@ -108,6 +108,19 @@ class Transfer {
   final int kurus;
 }
 
+const monthNames = [
+  'Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran',
+  'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık',
+];
+
+// "2026-12"
+String monthKey(DateTime month) =>
+    '${month.year}-${month.month.toString().padLeft(2, '0')}';
+
+// "Aralık 2026"
+String monthText(DateTime month) =>
+    '${monthNames[month.month - 1]} ${month.year}';
+
 class DebtSummary {
   DebtSummary({
     required this.me,
@@ -128,9 +141,22 @@ class DebtSummary {
 }
 
 extension ExpensesApi on Api {
-  Future<List<Expense>> expenses(String homeId) async {
-    final data = await send('GET', '/homes/$homeId/expenses') as List<dynamic>;
+  // month verilirse sadece o ayın masrafları gelir.
+  Future<List<Expense>> expenses(String homeId, {DateTime? month}) async {
+    final query = month == null ? '' : '?month=${monthKey(month)}';
+    final data =
+        await send('GET', '/homes/$homeId/expenses$query') as List<dynamic>;
     return [for (final e in data) Expense.fromJson(e as Map<String, dynamic>)];
+  }
+
+  // Ay ay toplamlar: {"2026-12": 125000, "2026-11": 98000}
+  Future<Map<String, int>> monthTotals(String homeId) async {
+    final data =
+        await send('GET', '/homes/$homeId/expenses/months') as List<dynamic>;
+    return {
+      for (final m in data.cast<Map<String, dynamic>>())
+        m['month'] as String: m['total_kurus'] as int,
+    };
   }
 
   Future<DebtSummary> debts(String homeId) async {

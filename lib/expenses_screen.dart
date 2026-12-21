@@ -19,6 +19,15 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
   late final LiveConnection _live;
   List<Expense>? _expenses;
   DebtSummary? _debts;
+  Map<String, int> _totals = {};
+
+  // Gösterilen ay. Borçlar ise her zaman bugüne kadarki toplamdır.
+  DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
+
+  bool get _isThisMonth {
+    final now = DateTime.now();
+    return _month.year == now.year && _month.month == now.month;
+  }
   String? _error;
   int _lastLoad = 0;
 
@@ -38,18 +47,61 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
   Future<void> _load() async {
     final load = ++_lastLoad;
     try {
-      final expenses = await api.expenses(widget.home.id);
+      final expenses = await api.expenses(widget.home.id, month: _month);
       final debts = await api.debts(widget.home.id);
+      final totals = await api.monthTotals(widget.home.id);
       if (!mounted || load != _lastLoad) return;
       setState(() {
         _expenses = expenses;
         _debts = debts;
+        _totals = totals;
         _error = null;
       });
     } catch (e) {
       if (!mounted || load != _lastLoad) return;
       setState(() => _error = errorText(e));
     }
+  }
+
+  void _changeMonth(int step) {
+    setState(() {
+      _month = DateTime(_month.year, _month.month + step);
+      _expenses = null; // Yeni ay yüklenirken eskisi görünmesin.
+    });
+    _load();
+  }
+
+  Widget _monthPicker() {
+    return Row(
+      children: [
+        IconButton(
+          tooltip: 'Önceki ay',
+          icon: const Icon(Icons.chevron_left),
+          onPressed: () => _changeMonth(-1),
+        ),
+        Expanded(
+          child: Text(
+            monthText(_month),
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+        ),
+        IconButton(
+          tooltip: 'Sonraki ay',
+          icon: const Icon(Icons.chevron_right),
+          onPressed: _isThisMonth ? null : () => _changeMonth(1),
+        ),
+      ],
+    );
+  }
+
+  // "Geçen aydan %12 fazla"
+  String? _comparison(int total) {
+    final previous = _totals[monthKey(DateTime(_month.year, _month.month - 1))];
+    if (previous == null || previous == 0) return null;
+    final percent = ((total - previous) * 100 / previous).round();
+    if (percent == 0) return 'Geçen ayla aynı';
+    return 'Geçen aydan %${percent.abs()} ${percent > 0 ? 'fazla' : 'az'}';
   }
 
   // expense verilirse düzenleme ekranı açılır.
@@ -156,16 +208,11 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     );
   }
 
-  // Bu ay hangi kategoriye ne kadar gitti?
+  // Seçilen ayda hangi kategoriye ne kadar gitti?
   Widget _monthCard(List<Expense> expenses) {
-    final now = DateTime.now();
     final totals = <Category, int>{};
     var total = 0;
     for (final expense in expenses) {
-      if (expense.spentOn.year != now.year ||
-          expense.spentOn.month != now.month) {
-        continue;
-      }
       total += expense.amountKurus;
       totals[expense.category] =
           (totals[expense.category] ?? 0) + expense.amountKurus;
@@ -174,6 +221,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
 
     final sorted = totals.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
+    final comparison = _comparison(total);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -181,9 +229,11 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Bu ay evce: ${formatKurus(total)}',
+              '${_isThisMonth ? 'Bu ay' : monthNames[_month.month - 1]} '
+              'evce: ${formatKurus(total)}',
               style: Theme.of(context).textTheme.titleMedium,
             ),
+            if (comparison != null) Text(comparison),
             for (final entry in sorted) ...[
               const SizedBox(height: 12),
               Row(
@@ -233,7 +283,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
   Widget _body() {
     final expenses = _expenses;
     final debts = _debts;
-    if (expenses == null && _error == null) {
+    if (debts == null && _error == null) {
       return const Center(child: CircularProgressIndicator());
     }
     return RefreshIndicator(
@@ -244,11 +294,18 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
         children: [
           if (_error != null) Text('$_error. Yenilemek için aşağı çek.'),
           if (debts != null) _debtCard(debts),
+          const SizedBox(height: 8),
+          _monthPicker(),
+          if (expenses == null && _error == null)
+            const Padding(
+              padding: EdgeInsets.all(48),
+              child: Center(child: CircularProgressIndicator()),
+            ),
           if (expenses != null) _monthCard(expenses),
           if (expenses != null && expenses.isEmpty)
             const Padding(
               padding: EdgeInsets.all(48),
-              child: Text('Henüz masraf yok', textAlign: TextAlign.center),
+              child: Text('Bu ayda masraf yok', textAlign: TextAlign.center),
             ),
           for (final expense in expenses ?? <Expense>[]) _expenseCard(expense),
         ],
