@@ -126,11 +126,14 @@ class _HomeScreenState extends State<HomeScreen> {
               title: Text(home.name),
               subtitle: Text(roleText(home.role)),
               trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => MembersScreen(home: home),
-                ),
-              ),
+              // Dönünce yenile: evden ayrılmış ya da ev sahibi olmuş olabilirsin.
+              onTap: () => Navigator.of(context)
+                  .push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => MembersScreen(home: home),
+                    ),
+                  )
+                  .then((_) => _load()),
             ),
           ),
       ],

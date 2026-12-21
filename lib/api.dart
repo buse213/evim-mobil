@@ -45,13 +45,24 @@ class Home {
 }
 
 class Member {
-  Member({required this.name, required this.role});
+  Member({
+    required this.id,
+    required this.name,
+    required this.role,
+    required this.isMe,
+  });
 
-  factory Member.fromJson(Map<String, dynamic> json) =>
-      Member(name: json['name'] as String, role: json['role'] as String);
+  factory Member.fromJson(Map<String, dynamic> json) => Member(
+    id: json['id'] as String,
+    name: json['name'] as String,
+    role: json['role'] as String,
+    isMe: json['is_me'] as bool,
+  );
 
+  final String id;
   final String name;
   final String role;
+  final bool isMe;
 }
 
 class Item {
@@ -146,6 +157,22 @@ class Api {
   Future<List<Member>> members(String homeId) async {
     final data = await send('GET', '/homes/$homeId/members') as List<dynamic>;
     return [for (final m in data) Member.fromJson(m as Map<String, dynamic>)];
+  }
+
+  // Evden ayrılır. Son kişi ayrılırsa ev silinir.
+  Future<void> leaveHome(String homeId) =>
+      send('POST', '/homes/$homeId/leave');
+
+  // Sadece ev sahibi kullanabilir.
+  Future<void> removeMember(String homeId, String userId) =>
+      send('DELETE', '/homes/$homeId/members/$userId');
+
+  // Yeni davet kodu üretir, eskisi çalışmaz olur.
+  Future<String> renewInviteCode(String homeId) async {
+    final data =
+        await send('POST', '/homes/$homeId/invite-code')
+            as Map<String, dynamic>;
+    return data['invite_code'] as String;
   }
 
   Future<List<Item>> items(String homeId) async {
