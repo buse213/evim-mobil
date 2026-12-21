@@ -159,8 +159,11 @@ extension ExpensesApi on Api {
     required DateTime spentOn,
     required String paidBy,
     required List<String> participants,
+    // Alışveriş listesinden geliyorsa, masrafla birlikte listeden kalkacaklar.
+    List<String>? shoppingItems,
   }) {
     final body = <String, Object>{
+      'shopping_items': ?shoppingItems,
       'title': title,
       'category': category,
       'amount_kurus': amountKurus,

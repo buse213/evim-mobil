@@ -203,6 +203,13 @@ class Api {
   Future<void> setItemDone(String homeId, String itemId, bool done) =>
       send('PATCH', '/homes/$homeId/items/$itemId', {'done': done});
 
+  Future<void> renameItem(String homeId, String itemId, String name) =>
+      send('PATCH', '/homes/$homeId/items/$itemId', {'name': name});
+
+  // Alınanları masraf eklemeden listeden kaldırır.
+  Future<void> clearDoneItems(String homeId) =>
+      send('POST', '/homes/$homeId/items/clear-done');
+
   Future<void> deleteItem(String homeId, String itemId) =>
       send('DELETE', '/homes/$homeId/items/$itemId');
 

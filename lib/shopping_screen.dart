@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'add_expense_screen.dart';
 import 'api.dart';
+import 'expenses.dart';
 import 'live.dart';
 
 class ShoppingScreen extends StatefulWidget {
@@ -74,6 +76,82 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
     if (!ok && mounted) _input.text = name;
   }
 
+  Future<void> _rename(Item item) async {
+    var text = item.name;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Ürünü düzelt'),
+        content: TextFormField(
+          initialValue: text,
+          autofocus: true,
+          textCapitalization: TextCapitalization.sentences,
+          onChanged: (value) => text = value,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Vazgeç'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Kaydet'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) {
+      await _run(() => api.renameItem(widget.home.id, item.id, text));
+    }
+  }
+
+  // Alınanları masraf olarak ekler. Kaydedilince listeden de kalkarlar.
+  Future<void> _toExpense(List<Item> done) async {
+    final DebtSummary debts; // Kim ödedi, kimler bölüşüyor seçimi için.
+    try {
+      debts = await api.debts(widget.home.id);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(errorText(e))));
+      }
+      return;
+    }
+    if (!mounted) return;
+    final saved = await Navigator.of(context).push(
+      MaterialPageRoute<bool>(
+        builder: (_) => AddExpenseScreen(
+          home: widget.home,
+          debts: debts,
+          shoppingItems: done,
+        ),
+      ),
+    );
+    if (saved == true && mounted) await _load();
+  }
+
+  Future<void> _clearDone(int count) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Alınanlar kaldırılsın mı?'),
+        content: Text('$count ürün listeden kalkacak, masraf eklenmeyecek.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Vazgeç'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Kaldır'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) await _run(() => api.clearDoneItems(widget.home.id));
+  }
+
   void _delete(Item item) {
     setState(() => _items!.removeWhere((i) => i.id == item.id));
     _run(() => api.deleteItem(widget.home.id, item.id));
@@ -100,6 +178,11 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
               : null,
         ),
         subtitle: Text('Ekleyen: ${item.addedBy}'),
+        secondary: IconButton(
+          tooltip: 'Düzelt',
+          icon: const Icon(Icons.edit_outlined),
+          onPressed: () => _rename(item),
+        ),
         onChanged: (done) =>
             _run(() => api.setItemDone(widget.home.id, item.id, done ?? false)),
       ),
@@ -132,6 +215,33 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
     );
   }
 
+  // Alınan ürün varsa: masrafa ekle ya da sadece kaldır.
+  Widget _doneBar() {
+    final done = [
+      for (final item in _items ?? <Item>[])
+        if (item.done) item,
+    ];
+    if (done.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Row(
+        children: [
+          Expanded(
+            child: FilledButton.tonalIcon(
+              onPressed: () => _toExpense(done),
+              icon: const Icon(Icons.payments),
+              label: Text('${done.length} alınanı masrafa ekle'),
+            ),
+          ),
+          TextButton(
+            onPressed: () => _clearDone(done.length),
+            child: const Text('Sadece kaldır'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -140,6 +250,7 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
         child: Column(
           children: [
             Expanded(child: _list()),
+            _doneBar(),
             Padding(
               padding: const EdgeInsets.all(16),
               child: Row(

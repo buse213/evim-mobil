@@ -8,17 +8,26 @@ import 'receipts.dart' show formatDate, formatKurus, parseKurus;
 String? _amountText(int? kurus) =>
     kurus == null ? null : formatKurus(kurus).replaceAll(' TL', '');
 
+// "Market: süt, ekmek, peynir" (en fazla 100 harf).
+String? _shoppingTitle(List<Item>? items) {
+  if (items == null) return null;
+  final title = 'Market: ${items.map((item) => item.name).join(', ')}';
+  return title.length <= 100 ? title : '${title.substring(0, 97)}...';
+}
+
 class AddExpenseScreen extends StatefulWidget {
   const AddExpenseScreen({
     super.key,
     required this.home,
     required this.debts,
     this.expense,
+    this.shoppingItems,
   });
 
   final Home home;
   final DebtSummary debts;
   final Expense? expense; // Verilirse düzenleme ekranı olur.
+  final List<Item>? shoppingItems; // Alışveriş listesinde alınanlar.
 
   @override
   State<AddExpenseScreen> createState() => _AddExpenseScreenState();
@@ -26,12 +35,16 @@ class AddExpenseScreen extends StatefulWidget {
 
 class _AddExpenseScreenState extends State<AddExpenseScreen> {
   late final Expense? _old = widget.expense;
-  late final _title = TextEditingController(text: _old?.title);
+  late final _title = TextEditingController(
+    text: _old?.title ?? _shoppingTitle(widget.shoppingItems),
+  );
   late final _amount = TextEditingController(
     text: _amountText(_old?.amountKurus),
   );
 
-  late String _category = _old?.category.id ?? categories.first.id;
+  late String _category =
+      _old?.category.id ??
+      (widget.shoppingItems == null ? categories.first.id : 'market');
   late DateTime _date = _old?.spentOn ?? DateTime.now();
   bool _saving = false;
   String? _error;
@@ -76,6 +89,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
       await api.saveExpense(
         widget.home.id,
         expenseId: _old?.id,
+        shoppingItems: widget.shoppingItems?.map((item) => item.id).toList(),
         title: _title.text,
         category: _category,
         amountKurus: amount,
@@ -129,7 +143,13 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     final people = widget.debts.balances;
     return Scaffold(
       appBar: AppBar(
-        title: Text(_old == null ? 'Masraf ekle' : 'Masrafı düzenle'),
+        title: Text(
+          _old != null
+              ? 'Masrafı düzenle'
+              : widget.shoppingItems != null
+              ? 'Alışverişi masrafa ekle'
+              : 'Masraf ekle',
+        ),
       ),
       body: SafeArea(
         child: ListView(
