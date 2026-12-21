@@ -11,6 +11,7 @@ class Bill {
     required this.nextDue,
     required this.sharedWith,
     required this.isMine,
+    required this.participantIds,
   });
 
   factory Bill.fromJson(Map<String, dynamic> json) => Bill(
@@ -22,6 +23,7 @@ class Bill {
     nextDue: DateTime.parse(json['next_due'] as String),
     sharedWith: (json['shared_with'] as List<dynamic>).cast<String>(),
     isMine: json['is_mine'] as bool,
+    participantIds: (json['participant_ids'] as List<dynamic>).cast<String>(),
   );
 
   final String id;
@@ -31,7 +33,8 @@ class Bill {
   final int periodMonths;
   final DateTime nextDue;
   final List<String> sharedWith; // Boşsa evdeki herkes.
-  final bool isMine;
+  final bool isMine; // Ekleyen ya da ev sahibiysen değiştirebilirsin.
+  final List<String> participantIds; // Boşsa evdeki herkes.
 
   String get sharedText => sharedWith.isEmpty ? 'Herkes' : sharedWith.join(', ');
 
@@ -53,22 +56,29 @@ extension BillsApi on Api {
   }
 
   // participants boşsa evdeki herkes bölüşür.
-  Future<void> addBill(
+  // billId verilirse o ödeme değiştirilir, yoksa yenisi eklenir.
+  Future<void> saveBill(
     String homeId, {
+    String? billId,
     required String title,
     required String category,
     required int? amountKurus,
     required int periodMonths,
     required DateTime nextDue,
     required List<String> participants,
-  }) => send('POST', '/homes/$homeId/bills', {
-    'title': title,
-    'category': category,
-    'amount_kurus': ?amountKurus,
-    'period_months': periodMonths,
-    'next_due': _isoDate(nextDue),
-    'participants': participants,
-  });
+  }) {
+    final body = <String, Object>{
+      'title': title,
+      'category': category,
+      'amount_kurus': ?amountKurus,
+      'period_months': periodMonths,
+      'next_due': _isoDate(nextDue),
+      'participants': participants,
+    };
+    return billId == null
+        ? send('POST', '/homes/$homeId/bills', body)
+        : send('PUT', '/homes/$homeId/bills/$billId', body);
+  }
 
   Future<void> deleteBill(String homeId, String billId) =>
       send('DELETE', '/homes/$homeId/bills/$billId');

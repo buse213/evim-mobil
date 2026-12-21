@@ -56,7 +56,8 @@ class _BillsScreenState extends State<BillsScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
-  Future<void> _add() async {
+  // bill verilirse düzenleme ekranı açılır.
+  Future<void> _open([Bill? bill]) async {
     final DebtSummary debts; // Evdeki kişilerin listesi buradan geliyor.
     try {
       debts = await api.debts(widget.home.id);
@@ -65,12 +66,13 @@ class _BillsScreenState extends State<BillsScreen> {
       return;
     }
     if (!mounted) return;
-    final added = await Navigator.of(context).push(
+    final saved = await Navigator.of(context).push(
       MaterialPageRoute<bool>(
-        builder: (_) => AddBillScreen(home: widget.home, debts: debts),
+        builder: (_) =>
+            AddBillScreen(home: widget.home, debts: debts, bill: bill),
       ),
     );
-    if (added == true && mounted) await _load();
+    if (saved == true && mounted) await _load();
   }
 
   Future<void> _pay(Bill bill) async {
@@ -199,6 +201,7 @@ class _BillsScreenState extends State<BillsScreen> {
                   ),
                 ],
               ),
+              onTap: bill.isMine ? () => _open(bill) : null,
               trailing: bill.isMine
                   ? IconButton(
                       tooltip: 'Sil',
@@ -252,7 +255,7 @@ class _BillsScreenState extends State<BillsScreen> {
       appBar: AppBar(title: const Text('Düzenli ödemeler')),
       body: _body(),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: _add,
+        onPressed: _open,
         icon: const Icon(Icons.add),
         label: const Text('Ödeme ekle'),
       ),

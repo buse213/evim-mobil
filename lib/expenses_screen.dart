@@ -52,15 +52,17 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     }
   }
 
-  Future<void> _add() async {
+  // expense verilirse düzenleme ekranı açılır.
+  Future<void> _open([Expense? expense]) async {
     final debts = _debts;
     if (debts == null) return;
-    final added = await Navigator.of(context).push(
+    final saved = await Navigator.of(context).push(
       MaterialPageRoute<bool>(
-        builder: (_) => AddExpenseScreen(home: widget.home, debts: debts),
+        builder: (_) =>
+            AddExpenseScreen(home: widget.home, debts: debts, expense: expense),
       ),
     );
-    if (added == true && mounted) await _load();
+    if (saved == true && mounted) await _load();
   }
 
   // Onay ister, işlemi yapar, sonra listeyi yeniler.
@@ -207,9 +209,11 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
         subtitle: Text(
                     'Kasada ödeyen: ${expense.paidBy} • ${formatDate(expense.spentOn)}\n'
           'Bölüşen: ${expense.sharedWith.join(', ')}\n'
-          'Senin payın: ${formatKurus(expense.myShareKurus)}',
+          'Senin payın: ${formatKurus(expense.myShareKurus)}'
+          '${expense.isMine && expense.locked ? '\nİçindeki biri evden ayrıldı, değiştirilemez' : ''}',
         ),
-        trailing: expense.isMine
+        onTap: expense.canEdit ? () => _open(expense) : null,
+        trailing: expense.canEdit
             ? IconButton(
                 tooltip: 'Sil',
                 icon: const Icon(Icons.delete_outline),
@@ -258,7 +262,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
       appBar: AppBar(title: const Text('Masraflar')),
       body: _body(),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: _debts == null ? null : _add,
+        onPressed: _debts == null ? null : _open,
         icon: const Icon(Icons.add),
         label: const Text('Masraf ekle'),
       ),

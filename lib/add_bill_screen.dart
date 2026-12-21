@@ -3,31 +3,46 @@ import 'package:material_ui/material_ui.dart';
 import 'api.dart';
 import 'bills.dart';
 import 'expenses.dart';
-import 'receipts.dart' show formatDate, parseKurus;
+import 'receipts.dart' show formatDate, formatKurus, parseKurus;
+
+// Düzenlerken tutar kutusuna "1.234,50" yazılır.
+String? _amountText(int? kurus) =>
+    kurus == null ? null : formatKurus(kurus).replaceAll(' TL', '');
 
 class AddBillScreen extends StatefulWidget {
-  const AddBillScreen({super.key, required this.home, required this.debts});
+  const AddBillScreen({
+    super.key,
+    required this.home,
+    required this.debts,
+    this.bill,
+  });
 
   final Home home;
   final DebtSummary debts;
+  final Bill? bill; // Verilirse düzenleme ekranı olur.
 
   @override
   State<AddBillScreen> createState() => _AddBillScreenState();
 }
 
 class _AddBillScreenState extends State<AddBillScreen> {
-  final _title = TextEditingController();
-  final _amount = TextEditingController();
+  late final Bill? _old = widget.bill;
+  late final _title = TextEditingController(text: _old?.title);
+  late final _amount = TextEditingController(
+    text: _amountText(_old?.amountKurus),
+  );
 
-  String _category = 'fatura';
-  int _periodMonths = 1;
-  DateTime _nextDue = DateTime.now();
+  late String _category = _old?.category.id ?? 'fatura';
+  late int _periodMonths = _old?.periodMonths ?? 1;
+  late DateTime _nextDue = _old?.nextDue ?? DateTime.now();
   bool _saving = false;
   String? _error;
 
-  // Varsayılan: herkes bölüşüyor.
+  // Seçim yoksa herkes bölüşüyor.
   late final Set<String> _participants = {
-    for (final person in widget.debts.balances) person.userId,
+    ...?_old?.participantIds,
+    if (_old?.participantIds.isEmpty ?? true)
+      for (final person in widget.debts.balances) person.userId,
   };
 
   @override
@@ -65,8 +80,9 @@ class _AddBillScreenState extends State<AddBillScreen> {
       _error = null;
     });
     try {
-      await api.addBill(
+      await api.saveBill(
         widget.home.id,
+        billId: _old?.id,
         title: _title.text,
         category: _category,
         amountKurus: amount,
@@ -102,7 +118,9 @@ class _AddBillScreenState extends State<AddBillScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Düzenli ödeme ekle')),
+      appBar: AppBar(
+        title: Text(_old == null ? 'Düzenli ödeme ekle' : 'Ödemeyi düzenle'),
+      ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(16),

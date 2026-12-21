@@ -33,6 +33,9 @@ class Expense {
     required this.sharedWith,
     required this.myShareKurus,
     required this.isMine,
+    required this.paidById,
+    required this.participantIds,
+    required this.locked,
   });
 
   factory Expense.fromJson(Map<String, dynamic> json) => Expense(
@@ -45,6 +48,9 @@ class Expense {
     sharedWith: (json['shared_with'] as List<dynamic>).cast<String>(),
     myShareKurus: json['my_share_kurus'] as int,
     isMine: json['is_mine'] as bool,
+    paidById: json['paid_by_id'] as String,
+    participantIds: (json['participant_ids'] as List<dynamic>).cast<String>(),
+    locked: json['locked'] as bool,
   );
 
   final String id;
@@ -56,6 +62,11 @@ class Expense {
   final List<String> sharedWith;
   final int myShareKurus;
   final bool isMine;
+  final String paidById;
+  final List<String> participantIds;
+  final bool locked; // İçindeki biri evden ayrıldıysa değiştirilemez.
+
+  bool get canEdit => isMine && !locked;
 }
 
 // Artıysa alacaklı, eksiyse borçlu.
@@ -138,22 +149,29 @@ extension ExpensesApi on Api {
     );
   }
 
-  Future<void> addExpense(
+  // expenseId verilirse o masraf değiştirilir, yoksa yenisi eklenir.
+  Future<void> saveExpense(
     String homeId, {
+    String? expenseId,
     required String title,
     required String category,
     required int amountKurus,
     required DateTime spentOn,
     required String paidBy,
     required List<String> participants,
-  }) => send('POST', '/homes/$homeId/expenses', {
-    'title': title,
-    'category': category,
-    'amount_kurus': amountKurus,
-    'spent_on': spentOn.toIso8601String().substring(0, 10),
-    'paid_by': paidBy,
-    'participants': participants,
-  });
+  }) {
+    final body = <String, Object>{
+      'title': title,
+      'category': category,
+      'amount_kurus': amountKurus,
+      'spent_on': spentOn.toIso8601String().substring(0, 10),
+      'paid_by': paidBy,
+      'participants': participants,
+    };
+    return expenseId == null
+        ? send('POST', '/homes/$homeId/expenses', body)
+        : send('PUT', '/homes/$homeId/expenses/$expenseId', body);
+  }
 
   Future<void> deleteExpense(String homeId, String expenseId) =>
       send('DELETE', '/homes/$homeId/expenses/$expenseId');
