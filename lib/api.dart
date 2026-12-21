@@ -143,6 +143,23 @@ class Api {
     await _storage.delete(key: _tokenKey);
   }
 
+  Future<User> me() async =>
+      User.fromJson(await send('GET', '/me') as Map<String, dynamic>);
+
+  Future<User> updateName(String name) async => User.fromJson(
+    await send('PATCH', '/me', {'name': name}) as Map<String, dynamic>,
+  );
+
+  // Diğer telefonlardaki oturumlar kapanır, bu telefon açık kalır.
+  Future<void> changePassword(String current, String newPassword) =>
+      send('POST', '/me/password', {'current': current, 'new': newPassword});
+
+  // Hesabı siler ve bu telefondaki oturumu da kapatır.
+  Future<void> deleteAccount(String password) async {
+    await send('POST', '/me/delete', {'password': password});
+    await _forget();
+  }
+
   Future<List<Home>> homes() async {
     final data = await send('GET', '/homes') as List<dynamic>;
     return [for (final h in data) Home.fromJson(h as Map<String, dynamic>)];
