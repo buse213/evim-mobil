@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
 import 'bills_screen.dart';
+import 'chores_screen.dart';
 import 'expenses_screen.dart';
 import 'live.dart';
 import 'network_screen.dart';
@@ -192,6 +193,11 @@ class _MembersScreenState extends State<MembersScreen> {
             Icons.shopping_cart,
             'Alışveriş listesi',
             ShoppingScreen(home: widget.home),
+          ),
+          _module(
+            Icons.cleaning_services,
+            'Ev işleri',
+            ChoresScreen(home: widget.home),
           ),
           _module(
             Icons.kitchen,

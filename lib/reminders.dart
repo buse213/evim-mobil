@@ -3,6 +3,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import 'api.dart';
 import 'bills.dart';
+import 'chores.dart';
 import 'pantry.dart';
 import 'receipts.dart';
 
@@ -29,6 +30,14 @@ const _bills = NotificationDetails(
     'bills',
     'Ödeme hatırlatmaları',
     channelDescription: 'Günü yaklaşan düzenli ödemeler',
+  ),
+);
+
+const _chores = NotificationDetails(
+  android: AndroidNotificationDetails(
+    'chores',
+    'Ev işi hatırlatmaları',
+    channelDescription: 'Sırası sende olan ev işleri',
   ),
 );
 
@@ -106,6 +115,17 @@ Future<List<_Reminder>> _collect() async {
           ),
         );
       }
+    }
+    for (final chore in await api.chores(home.id)) {
+      if (!chore.isMyTurn) continue; // Sadece sıra bendeyse.
+      reminders.add(
+        _Reminder(
+          _before(chore.nextDue, 0),
+          'Sıra sende',
+          '${chore.title} bugün senin sıranda',
+          _chores,
+        ),
+      );
     }
   }
   final now = DateTime.now();
