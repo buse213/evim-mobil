@@ -149,6 +149,17 @@ extension ExpensesApi on Api {
     return [for (final e in data) Expense.fromJson(e as Map<String, dynamic>)];
   }
 
+  // Kategori başına aylık sınır: {"market": 300000}
+  Future<Map<String, int>> budgets(String homeId) async {
+    final data =
+        await send('GET', '/homes/$homeId/budgets') as Map<String, dynamic>;
+    return data.map((key, value) => MapEntry(key, value as int));
+  }
+
+  // Bütün bütçeler bununla değişir. Listede olmayanın sınırı kalkar.
+  Future<void> saveBudgets(String homeId, Map<String, int> budgets) =>
+      send('PUT', '/homes/$homeId/budgets', budgets);
+
   // Ay ay toplamlar: {"2026-12": 125000, "2026-11": 98000}
   Future<Map<String, int>> monthTotals(String homeId) async {
     final data =

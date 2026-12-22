@@ -97,13 +97,56 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
         paidBy: _paidBy,
         participants: _participants.toList(),
       );
-      if (mounted) Navigator.of(context).pop(true);
+      final warning = await _budgetWarning(amount);
+      if (!mounted) return;
+      // Uygulamada tek bir mesaj kutusu var, bu ekran kapansa da uyarı
+      // bir önceki ekranda görünmeye devam eder.
+      if (warning != null) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('⚠️ $warning')));
+      }
+      Navigator.of(context).pop(true);
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _saving = false;
         _error = errorText(e);
       });
+    }
+  }
+
+  // Bu masrafla kategorinin aylık bütçesi %80'i ya da sınırı geçtiyse
+  // uyarı yazısı döner. Sunucudan güncel hâline bakar.
+  Future<String?> _budgetWarning(int amount) async {
+    try {
+      final limit = (await api.budgets(widget.home.id))[_category];
+      if (limit == null) return null;
+      final expenses = await api.expenses(widget.home.id, month: _date);
+      var spent = 0;
+      for (final expense in expenses) {
+        if (expense.category.id == _category) spent += expense.amountKurus;
+      }
+      // Masraftan önce ne kadardı? Düzenlemede eski tutar o aydaysa geri eklenir.
+      var before = spent - amount;
+      final old = _old;
+      if (old != null &&
+          old.category.id == _category &&
+          old.spentOn.year == _date.year &&
+          old.spentOn.month == _date.month) {
+        before += old.amountKurus;
+      }
+      int level(int kurus) =>
+          kurus >= limit ? 2 : (kurus * 10 >= limit * 8 ? 1 : 0);
+      // Aşıldıysa her masrafta uyarır. %80 uyarısı sadece ilk geçişte çıkar.
+      if (level(spent) < 2 && level(spent) <= level(before)) return null;
+
+      final label = categoryOf(_category).label;
+      return level(spent) == 2
+          ? '$label bütçesi ${formatKurus(spent - limit)} aşıldı'
+          : '$label bütçesinin %${spent * 100 ~/ limit}\'i doldu';
+    } catch (_) {
+      return null; // Masraf kaydedildi, uyarı olmasa da olur.
     }
   }
 

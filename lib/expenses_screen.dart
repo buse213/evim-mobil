@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'add_expense_screen.dart';
 import 'api.dart';
+import 'budget_screen.dart';
 import 'expenses.dart';
 import 'live.dart';
 import 'receipts.dart' show formatDate, formatKurus;
@@ -20,6 +21,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
   List<Expense>? _expenses;
   DebtSummary? _debts;
   Map<String, int> _totals = {};
+  Map<String, int> _budgets = {}; // Kategori başına aylık sınır.
 
   // Gösterilen ay. Borçlar ise her zaman bugüne kadarki toplamdır.
   DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
@@ -50,8 +52,10 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
       final expenses = await api.expenses(widget.home.id, month: _month);
       final debts = await api.debts(widget.home.id);
       final totals = await api.monthTotals(widget.home.id);
+      final budgets = await api.budgets(widget.home.id);
       if (!mounted || load != _lastLoad) return;
       setState(() {
+        _budgets = budgets;
         _expenses = expenses;
         _debts = debts;
         _totals = totals;
@@ -112,6 +116,19 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
       MaterialPageRoute<bool>(
         builder: (_) =>
             AddExpenseScreen(home: widget.home, debts: debts, expense: expense),
+      ),
+    );
+    if (saved == true && mounted) await _load();
+  }
+
+  // 0: rahat, 1: %80'i geçti, 2: aşıldı.
+  int _level(int spent, int limit) =>
+      spent >= limit ? 2 : (spent * 10 >= limit * 8 ? 1 : 0);
+
+  Future<void> _openBudget() async {
+    final saved = await Navigator.of(context).push(
+      MaterialPageRoute<bool>(
+        builder: (_) => BudgetScreen(home: widget.home, budgets: _budgets),
       ),
     );
     if (saved == true && mounted) await _load();
@@ -217,7 +234,11 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
       totals[expense.category] =
           (totals[expense.category] ?? 0) + expense.amountKurus;
     }
-    if (total == 0) return const SizedBox.shrink();
+    // Bütçesi olan kategori, harcama olmasa da görünür (0 / 3.000 TL).
+    for (final id in _budgets.keys) {
+      totals.putIfAbsent(categoryOf(id), () => 0);
+    }
+    if (totals.isEmpty) return const SizedBox.shrink();
 
     final sorted = totals.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
@@ -234,21 +255,46 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
               style: Theme.of(context).textTheme.titleMedium,
             ),
             if (comparison != null) Text(comparison),
-            for (final entry in sorted) ...[
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(child: Text(entry.key.label)),
-                  Text(formatKurus(entry.value)),
-                ],
-              ),
-              const SizedBox(height: 4),
-              LinearProgressIndicator(value: entry.value / total),
-            ],
+            for (final entry in sorted) ..._categoryRow(entry.key, entry.value, total),
           ],
         ),
       ),
     );
+  }
+
+  // Bütçesi varsa "2.400 / 3.000 TL" ve doluluk, yoksa ayın içindeki payı.
+  List<Widget> _categoryRow(Category category, int spent, int total) {
+    final limit = _budgets[category.id];
+    final colors = Theme.of(context).colorScheme;
+    Color? color;
+    if (limit != null) {
+      color = switch (_level(spent, limit)) {
+        2 => colors.error,
+        1 => Colors.orange,
+        _ => null,
+      };
+    }
+    return [
+      const SizedBox(height: 12),
+      Row(
+        children: [
+          Expanded(child: Text(category.label)),
+          Text(
+            limit == null
+                ? formatKurus(spent)
+                : '${formatKurus(spent).replaceAll(' TL', '')} / ${formatKurus(limit)}',
+            style: TextStyle(color: color),
+          ),
+        ],
+      ),
+      const SizedBox(height: 4),
+      LinearProgressIndicator(
+        value: limit == null
+            ? (total == 0 ? 0 : spent / total)
+            : (spent / limit).clamp(0.0, 1.0),
+        color: color,
+      ),
+    ];
   }
 
   Widget _expenseCard(Expense expense) {
@@ -316,7 +362,16 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Masraflar')),
+      appBar: AppBar(
+        title: const Text('Masraflar'),
+        actions: [
+          IconButton(
+            tooltip: 'Aylık bütçe',
+            icon: const Icon(Icons.savings),
+            onPressed: _debts == null ? null : _openBudget,
+          ),
+        ],
+      ),
       body: _body(),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _debts == null ? null : _open,
