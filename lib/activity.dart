@@ -33,6 +33,7 @@ class Activity {
     'pantry' => Icons.kitchen,
     'receipt' => Icons.receipt_long,
     'bill' => Icons.event_repeat,
+    'note' => Icons.push_pin,
     _ => Icons.person,
   };
 
